@@ -1,0 +1,34 @@
+display_information:
+  name: Easter Bunny
+  description: Hide and discover eggs, in your Slack workspace!
+  background_color: "#9e679e"
+features:
+  app_home:
+    home_tab_enabled: true
+    messages_tab_enabled: false
+    messages_tab_read_only_enabled: true
+  bot_user:
+    display_name: Easter Bunny
+    always_online: true
+oauth_config:
+  redirect_urls:
+    - https://api.easterbunny.co.za/slackauth
+  scopes:
+    bot:
+      - channels:read
+      - chat:write
+      - chat:write.public
+  pkce_enabled: false
+settings:
+  event_subscriptions:
+    request_url: https://api.easterbunny.co.za/slackevents
+    bot_events:
+      - app_home_opened
+      - app_uninstalled
+  interactivity:
+    is_enabled: true
+    request_url: https://api.easterbunny.co.za/slackinteractivity
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false
+  is_mcp_enabled: false

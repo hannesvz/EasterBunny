@@ -1,0 +1,30 @@
+# Secrets & raw infra dumps (may contain live tokens/keys)
+.aws-inventory/
+secrets*
+*.secret
+
+# Private, out-of-band secret-setting script (kept off the public repo)
+set-secrets.sh
+**/set-secrets.sh
+
+# Terraform / OpenTofu
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+!*.tfvars.example
+crash.log
+override.tf
+override.tf.json
+
+# Build artifacts
+*.zip
+build/
+dist/
+__pycache__/
+*.pyc
+
+# Editor / OS
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,7 @@
+# Lambda runtime dependencies, bundled into the deployment package by build.sh.
+# (boto3 is already provided by the Lambda runtime, so it is not listed.)
+#
+# slack_sdk is the modern, maintained successor to the deprecated slackclient. Its sync
+# WebClient uses urllib (no aiohttp/async_timeout tree), and it supports current Python.
+slack_sdk==3.33.4
+cryptography==43.0.3
