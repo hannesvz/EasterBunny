@@ -4,6 +4,7 @@ import os
 import boto3
 
 from cryptography.fernet import Fernet
+from botocore.exceptions import ClientError
 
 from config import get_secret
 
@@ -49,6 +50,56 @@ def write_new_egg_record(team_id, egg_id, status):
     except Exception as e:
         print(e)
         return False
+
+
+def discover_egg_if_available(team_id, egg_id, user_id):
+    # Atomically claim an egg for user_id. The ConditionExpression makes the "is it still
+    # available?" check and the "mark it discovered" write a single DynamoDB operation, so
+    # if two users click the button within milliseconds exactly one UpdateItem satisfies the
+    # condition and wins — there is no read-then-write race, no last-writer-wins overwrite,
+    # and no double "you found it!".
+    #   returns (True, user_id)    -> this caller won the egg
+    #           (False, winner_id) -> someone else already had it; winner_id is their user id
+    #           (False, None)      -> the egg row is missing or an unexpected error occurred
+    try:
+        ddb = boto3.client('dynamodb', region_name=os.environ['AWS_REGION'])
+        ddb.update_item(
+            TableName='easterbunny_eggs',
+            Key={
+                'team_id': {
+                    'S': team_id
+                },
+                'egg_id': {
+                    'S': egg_id
+                }
+            },
+            ExpressionAttributeNames={
+                '#status': 'status',
+                '#found_by': 'found_by'
+            },
+            ExpressionAttributeValues={
+                ':discovered': {'S': 'discovered'},
+                ':found_by': {'S': user_id}
+            },
+            UpdateExpression='SET #status = :discovered, #found_by = :found_by',
+            # only win if the egg exists and has not already been discovered
+            ConditionExpression='attribute_exists(egg_id) AND #status <> :discovered',
+            # on a lost race, hand us back the row as it stands so we can read the winner
+            ReturnValuesOnConditionCheckFailure='ALL_OLD'
+        )
+        return True, user_id
+    except ClientError as e:
+        if e.response['Error']['Code'] == 'ConditionalCheckFailedException':
+            # someone else got here first (or the egg row is gone) - dig the winner out of
+            # the old item that ReturnValuesOnConditionCheckFailure handed back
+            item = e.response.get('Item') or {}
+            winner_id = item.get('found_by', {}).get('S')
+            return False, winner_id
+        print(e)
+        return False, None
+    except Exception as e:
+        print(e)
+        return False, None
 
 
 def set_egg_keys(team_id, egg_id, changes):

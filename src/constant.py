@@ -160,18 +160,31 @@ def discover_egg_modal_base():
 
 
 def discover_egg_too_late_modal_base(snatcher):
+	# The winner mention must live in a mrkdwn section block, not the title: modal titles are
+	# plain_text (max 24 chars) and would render "<@U123>" literally instead of as a mention.
+	if snatcher:
+		message_text = f'You were too slow! <@{snatcher}> just snatched it. 🥚'
+	else:
+		message_text = 'You were too slow! Someone just snatched it. 🥚'
 	discover_egg_modal_base_data = {
 		'type': 'modal',
 		'title': {
 			'type': 'plain_text',
-			'text': f'Oh no! This egg was already snatched by <@{snatcher}>',
+			'text': 'Too slow!',
 			'emoji': True
 		},
 		'blocks': [
 			{
+				'type': 'section',
+				'text': {
+					'type': 'mrkdwn',
+					'text': message_text
+				}
+			},
+			{
 				'type': 'image',
 				'image_url': empty_yard_image,
-				'alt_text': 'Yay!'
+				'alt_text': 'Too slow!'
 			}
 		]
 	}

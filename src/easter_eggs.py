@@ -64,22 +64,22 @@ def discover_easter_egg(value, user_id, trigger_id):
         print(f'failed to parse value passed in discover_easter_egg: {value}')
         return False
 
-    # first get the state of this egg - it might have been caught already!
-    egg_data = dynamodb.read_egg_record(team_id, egg_id)
-    if egg_data['Item']['status']['S'] == 'discovered':
-        # egg has been snatched by someone else!
-        snatcher = egg_data['Item']['found_by']
-        slack_bot = slack.WebClient(dynamodb.get_team_token(team_id), timeout=30)
-        slack_bot.views_open(trigger_id=trigger_id, view=constant.discover_egg_too_late_modal_base(snatcher))
-    else:
-        print(f'updating egg_id {egg_id} with status = discovered')
-        update_successful = dynamodb.set_egg_keys(team_id, egg_id, {'found_by': {'S':user_id}, 'status': {'S':'discovered'}})
-        print(f'showing egg discovered modal to user {user_id} for {egg_id}')
-        slack_bot = slack.WebClient(dynamodb.get_team_token(team_id), timeout=30)
+    # Atomically claim the egg. This conditional write is the single source of truth for who
+    # wins - if two users click within milliseconds, exactly one caller gets won=True and the
+    # loser learns who beat them from the same operation (no separate read, no race window).
+    won, winner_id = dynamodb.discover_egg_if_available(team_id, egg_id, user_id)
+
+    slack_bot = slack.WebClient(dynamodb.get_team_token(team_id), timeout=30)
+    if won:
+        print(f'user {user_id} discovered egg_id {egg_id}')
         slack_bot.views_open(trigger_id=trigger_id, view=constant.discover_egg_modal_base())
         print(f'deleting slack msg for {egg_id}')
         slack_bot.chat_delete(channel=channel, ts=ts)
-    
+    else:
+        # egg was already snatched by someone else - tell this user who beat them to it
+        print(f'user {user_id} was too slow for egg_id {egg_id}; winner: {winner_id}')
+        slack_bot.views_open(trigger_id=trigger_id, view=constant.discover_egg_too_late_modal_base(winner_id))
+
     return True
 
 
